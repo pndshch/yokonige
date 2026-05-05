@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>よこにげ — 2億年前の選択</title>
+<meta name="description" content="なぜカニは横に歩くのか？ 2億年前の海に戻り、進化の選択を体験する生存アクションゲーム。">
+<meta property="og:title" content="よこにげ — 2億年前の選択">
+<meta property="og:description" content="進化の選択を体験する生存アクションゲーム">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#050a14;font-family:'Helvetica Neue',Arial,sans-serif;color:#e0e8f0;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:absolute;top:0;left:0;width:100%;height:100%}
+
+/* ── Overlays ── */
+.overlay{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;z-index:10;pointer-events:none;opacity:0;transition:opacity .6s ease}
+.overlay.active{opacity:1;pointer-events:auto}
+
+/* ── Intro ── */
+#intro .era-text{font-size:clamp(14px,3vw,18px);color:#6a8caf;letter-spacing:4px;margin-bottom:12px;text-transform:uppercase}
+#intro h1{font-size:clamp(36px,8vw,64px);font-weight:900;letter-spacing:-1px;margin-bottom:8px}
+#intro h1 span{color:#ff6b4a}
+#intro .sub{font-size:clamp(13px,3vw,16px);color:#7a9bb8;margin-bottom:40px;text-align:center;line-height:1.7}
+.btn{background:linear-gradient(135deg,#ff6b4a,#ff8f6a);color:#fff;border:none;padding:14px 40px;border-radius:50px;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:1px;transition:transform .15s,box-shadow .15s;pointer-events:auto}
+.btn:active{transform:scale(.95)}
+.btn:hover{box-shadow:0 4px 24px rgba(255,107,74,.4)}
+
+/* ── Choice ── */
+#choice .q{font-size:clamp(14px,3.5vw,18px);color:#8ab4d0;margin-bottom:28px;text-align:center;line-height:1.7}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:400px;width:100%}
+.choice-btn{background:#0d1a2a;border:2px solid #1a2d42;border-radius:16px;padding:20px 12px;cursor:pointer;text-align:center;transition:border-color .2s,transform .15s,background .2s;pointer-events:auto}
+.choice-btn:hover{border-color:#ff6b4a;background:#112030}
+.choice-btn:active{transform:scale(.96)}
+.choice-btn .icon{font-size:36px;margin-bottom:8px}
+.choice-btn .name{font-size:15px;font-weight:700;margin-bottom:4px}
+.choice-btn .desc{font-size:11px;color:#6a8caf;line-height:1.4}
+
+/* ── HUD ── */
+#hud{position:absolute;top:0;left:0;width:100%;padding:12px 16px;z-index:5;display:none}
+#hud.active{display:flex;justify-content:space-between;align-items:flex-start}
+.hud-left{display:flex;flex-direction:column;gap:4px}
+.hud-era{font-size:11px;color:#ff6b4a;letter-spacing:2px;font-weight:600}
+.hud-wave{font-size:13px;color:#6a8caf}
+.hud-right{text-align:right}
+.hud-score{font-size:22px;font-weight:800;color:#fff}
+.hud-fitness{font-size:11px;color:#6a8caf}
+.timer-bar{position:absolute;bottom:0;left:0;height:3px;background:linear-gradient(90deg,#ff6b4a,#ffb84a);z-index:5;transition:width .1s linear}
+
+/* ── Wave transition ── */
+#wave-trans{background:rgba(5,10,20,.85)}
+#wave-trans .era-big{font-size:clamp(28px,7vw,48px);font-weight:900;color:#ff6b4a;margin-bottom:8px}
+#wave-trans .years{font-size:clamp(14px,3vw,18px);color:#6a8caf;margin-bottom:16px}
+#wave-trans .evo-msg{font-size:clamp(12px,2.5vw,14px);color:#8ab4d0;text-align:center;line-height:1.7;max-width:320px}
+
+/* ── Results ── */
+#results{background:rgba(5,10,20,.92)}
+#results h2{font-size:clamp(24px,5vw,36px);font-weight:900;margin-bottom:24px}
+.result-card{background:#0d1a2a;border:1px solid #1a2d42;border-radius:16px;padding:24px;max-width:360px;width:100%;margin-bottom:20px}
+.result-row{display:flex;align-items:center;margin-bottom:12px;gap:10px}
+.result-label{font-size:13px;color:#6a8caf;width:90px;flex-shrink:0;text-align:right}
+.result-bar-bg{flex:1;height:20px;background:#0a1220;border-radius:10px;overflow:hidden;position:relative}
+.result-bar{height:100%;border-radius:10px;transition:width 1s ease}
+.result-bar.forward{background:linear-gradient(90deg,#4a9eff,#6ab8ff)}
+.result-bar.sideways{background:linear-gradient(90deg,#ff6b4a,#ff8f6a)}
+.result-bar.backward{background:linear-gradient(90deg,#4aff8f,#6affb8)}
+.result-bar.omni{background:linear-gradient(90deg,#b44aff,#d06aff)}
+.result-val{font-size:12px;font-weight:700;width:50px;text-align:left}
+.result-you{font-size:10px;color:#ff6b4a;font-weight:600}
+
+/* ── Science ── */
+#science{background:rgba(5,10,20,.94)}
+#science h2{font-size:clamp(20px,5vw,28px);font-weight:900;margin-bottom:20px;color:#ff6b4a}
+.science-body{max-width:380px;font-size:clamp(13px,3vw,15px);line-height:1.9;color:#b0c8dc;text-align:center;margin-bottom:28px}
+.science-body strong{color:#fff;font-weight:700}
+
+/* ── Insight ── */
+#insight{background:rgba(5,10,20,.96)}
+.insight-text{max-width:380px;font-size:clamp(16px,4vw,22px);line-height:2;text-align:center;font-weight:600;margin-bottom:32px;color:#e8f0f8}
+.insight-text .highlight{color:#ff6b4a}
+.insight-small{font-size:clamp(12px,2.5vw,14px);color:#6a8caf;text-align:center;margin-bottom:32px;line-height:1.7;max-width:340px}
+
+/* ── Hit flash ── */
+.hit-flash{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(255,60,40,.15);z-index:4;pointer-events:none;opacity:0;transition:opacity .1s}
+.hit-flash.show{opacity:1}
+
+/* ── Mobile adjust ── */
+@media(max-width:480px){
+  .choices{grid-template-columns:1fr 1fr;gap:8px}
+  .choice-btn{padding:14px 8px}
+  .btn{padding:12px 32px;font-size:14px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hit-flash" class="hit-flash"></div>
+
+<!-- Intro -->
+<div id="intro" class="overlay active">
+  <div class="era-text">200,000,000 years ago</div>
+  <h1>よこ<span>にげ</span></h1>
+  <p class="sub">なぜカニは横に歩くのか？<br>2億年前の海に戻り、進化の選択を体験せよ。</p>
+  <button class="btn" onclick="game.startChoice()">はじめる</button>
+</div>
+
+<!-- Choice -->
+<div id="choice" class="overlay">
+  <p class="q">あなたの祖先は、動き方を選ばなければならなかった。<br>どの進化を選ぶ？</p>
+  <div class="choices">
+    <div class="choice-btn" onclick="game.choose('forward')">
+      <div class="icon">🐟</div>
+      <div class="name">前に突進</div>
+      <div class="desc">まっすぐ速い。<br>横は苦手。</div>
+    </div>
+    <div class="choice-btn" onclick="game.choose('sideways')">
+      <div class="icon">🦀</div>
+      <div class="name">横に走る</div>
+      <div class="desc">横方向に素早い。<br>前後は遅い。</div>
+    </div>
+    <div class="choice-btn" onclick="game.choose('backward')">
+      <div class="icon">🐢</div>
+      <div class="name">後ろに退く</div>
+      <div class="desc">安全に後退。<br>前進は遅い。</div>
+    </div>
+    <div class="choice-btn" onclick="game.choose('omni')">
+      <div class="icon">🪼</div>
+      <div class="name">全方向</div>
+      <div class="desc">どこでも動ける。<br>ただし遅い。</div>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-left">
+    <div class="hud-era" id="hud-era"></div>
+    <div class="hud-wave" id="hud-wave"></div>
+  </div>
+  <div class="hud-right">
+    <div class="hud-score" id="hud-score">0</div>
+    <div class="hud-fitness">適応度</div>
+  </div>
+</div>
+<div class="timer-bar" id="timer-bar"></div>
+
+<!-- Wave transition -->
+<div id="wave-trans" class="overlay">
+  <div class="era-big" id="wt-era"></div>
+  <div class="years" id="wt-years"></div>
+  <div class="evo-msg" id="wt-msg"></div>
+</div>
+
+<!-- Results -->
+<div id="results" class="overlay">
+  <h2>進化の結果</h2>
+  <div class="result-card" id="result-card"></div>
+  <button class="btn" onclick="game.showScience()">なぜ？</button>
+</div>
+
+<!-- Science -->
+<div id="science" class="overlay">
+  <h2>なぜカニは横に歩くのか？</h2>
+  <div class="science-body" id="science-body"></div>
+  <button class="btn" onclick="game.showInsight()">つづき</button>
+</div>
+
+<!-- Insight -->
+<div id="insight" class="overlay">
+  <div class="insight-text" id="insight-text"></div>
+  <div class="insight-small" id="insight-small"></div>
+  <button class="btn" onclick="game.restart()">もう一度</button>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// よこにげ — 2億年前の選択
+// Inspired by: "Crabs' iconic sideways walk evolved
+//  from common ancestor" (eLife, April 2026)
+// ─────────────────────────────────────────────
+
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const ctx = canvas.getContext('2d');
+
+const WAVES = [
+  { name:'三畳紀',   years:'2億年前',       dur:16, enemies:4,  speed:1.0, spawnRate:1.8 },
+  { name:'ジュラ紀', years:'1億5000万年前', dur:18, enemies:6,  speed:1.3, spawnRate:1.4 },
+  { name:'白亜紀',   years:'1億年前',       dur:20, enemies:9,  speed:1.6, spawnRate:1.1 },
+  { name:'新生代',   years:'5000万年前',    dur:22, enemies:12, speed:2.0, spawnRate:0.85 },
+  { name:'現代',     years:'現在',          dur:24, enemies:16, speed:2.4, spawnRate:0.65 }
+];
+
+const MOVE = {
+  forward:  { sx:0.35, sy:1.0,  label:'前に突進', color:'#4a9eff' },
+  sideways: { sx:1.0,  sy:0.35, label:'横に走る', color:'#ff6b4a' },
+  backward: { sx:0.4,  sy:0.85, label:'後ろに退く',color:'#4aff8f' },
+  omni:     { sx:0.65, sy:0.65, label:'全方向',   color:'#b44aff' }
+};
+
+const EVO_MSGS = {
+  forward: [
+    '体が少し細くなった…',
+    '尾ビレが発達してきた。',
+    '流線型の体が水を切る。',
+    '敵を追い抜く速度を手に入れた。',
+    '完全な魚型に進化した。'
+  ],
+  sideways: [
+    '体の横幅が少し広がった…',
+    '脚のような突起が現れた。',
+    'ハサミの原型が見える。',
+    '甲殻が硬くなり、横移動が鋭くなった。',
+    '完全なカニに進化した。'
+  ],
+  backward: [
+    '背中が少し硬くなった…',
+    '殻が形成され始めた。',
+    '防御力が増している。',
+    '重い甲羅が体を守る。',
+    '完全な亀型に進化した。'
+  ],
+  omni: [
+    '触手のような突起が伸びた…',
+    '体が半透明になってきた。',
+    '水流を自在に操れるようになった。',
+    '優雅に漂うフォルムに。',
+    '完全なクラゲ型に進化した。'
+  ]
+};
+
+// ─── Particles (ocean background) ───
+class Particle {
+  constructor(w, h) {
+    this.reset(w, h, true);
+  }
+  reset(w, h, initial) {
+    this.x = Math.random() * w;
+    this.y = initial ? Math.random() * h : h + 10;
+    this.r = Math.random() * 2 + 0.5;
+    this.speed = Math.random() * 0.3 + 0.1;
+    this.alpha = Math.random() * 0.4 + 0.1;
+    this.drift = (Math.random() - 0.5) * 0.2;
+    this.pulse = Math.random() * Math.PI * 2;
+  }
+  update(w, h, dt) {
+    this.y -= this.speed * dt * 60;
+    this.x += this.drift * dt * 60;
+    this.pulse += dt * 2;
+    if (this.y < -10) this.reset(w, h, false);
+  }
+  draw(ctx) {
+    const a = this.alpha * (0.7 + 0.3 * Math.sin(this.pulse));
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#6ac0ff';
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ─── Enemy ───
+class Enemy {
+  constructor(x, y, tx, ty, speed) {
+    this.x = x;
+    this.y = y;
+    const dx = tx - x, dy = ty - y;
+    const len = Math.sqrt(dx*dx + dy*dy) || 1;
+    this.vx = (dx/len) * speed;
+    this.vy = (dy/len) * speed;
+    this.r = 14 + Math.random() * 6;
+    this.alive = true;
+    this.alpha = 0;
+    this.eyeAngle = Math.atan2(dy, dx);
+    this.wobble = Math.random() * Math.PI * 2;
+    this.wobbleSpeed = 1 + Math.random() * 2;
+  }
+  update(dt, w, h) {
+    this.alpha = Math.min(1, this.alpha + dt * 3);
+    this.x += this.vx * dt * 60;
+    this.y += this.vy * dt * 60;
+    this.wobble += this.wobbleSpeed * dt;
+    if (this.x < -60 || this.x > w+60 || this.y < -60 || this.y > h+60) {
+      this.alive = false;
+    }
+  }
+  draw(ctx) {
+    ctx.save();
+    ctx.globalAlpha = this.alpha * 0.85;
+    ctx.translate(this.x, this.y);
+
+    // body
+    const wobX = Math.sin(this.wobble) * 3;
+    const wobY = Math.cos(this.wobble * 0.7) * 2;
+
+    // outer glow
+    ctx.fillStyle = 'rgba(255,40,0,0.12)';
+    ctx.beginPath();
+    ctx.arc(wobX, wobY, this.r * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#2a0c06';
+    ctx.shadowColor = '#ff3300';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.ellipse(wobX, wobY, this.r, this.r * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // eyes
+    ctx.fillStyle = '#ff5533';
+    const ed = this.r * 0.35;
+    const ea = this.eyeAngle;
+    ctx.beginPath();
+    ctx.arc(wobX + Math.cos(ea-0.3)*ed, wobY + Math.sin(ea-0.3)*ed, 3, 0, Math.PI*2);
+    ctx.arc(wobX + Math.cos(ea+0.3)*ed, wobY + Math.sin(ea+0.3)*ed, 3, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+// ─── Player creature drawing ───
+function drawCreature(ctx, x, y, type, evo, invincible, time) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  if (invincible) {
+    ctx.globalAlpha = 0.4 + 0.3 * Math.sin(time * 12);
+  }
+
+  const c = MOVE[type].color;
+
+  if (type === 'sideways') {
+    // Crab evolution
+    const bw = 14 + evo * 4;
+    const bh = 10 + evo * 1;
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, bw, bh, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // shell pattern
+    if (evo >= 2) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, bw * 0.6, bh * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // legs
+    for (let i = 0; i < Math.min(evo * 2, 8); i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      const idx = Math.floor(i / 2);
+      const legY = -bh * 0.3 + idx * (bh * 0.25);
+      const legLen = 6 + evo * 2;
+      const legAnim = Math.sin(time * 6 + idx * 1.2) * 4;
+      ctx.strokeStyle = c;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(side * bw * 0.9, legY);
+      ctx.lineTo(side * (bw * 0.9 + legLen), legY + legAnim);
+      ctx.stroke();
+    }
+    // claws (evo >= 3)
+    if (evo >= 3) {
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        const cx2 = side * (bw + 6 + evo);
+        const cy = -bh * 0.5;
+        ctx.ellipse(cx2, cy, 5 + evo, 3 + evo * 0.5, side * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // eye stalks
+    const eyeStalkLen = 2 + evo * 2;
+    for (const side of [-1, 1]) {
+      const ex = side * bw * 0.4;
+      ctx.strokeStyle = c;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ex, -bh);
+      ctx.lineTo(ex, -bh - eyeStalkLen);
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(ex, -bh - eyeStalkLen, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.arc(ex, -bh - eyeStalkLen, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (type === 'forward') {
+    // Fish evolution
+    const bl = 12 + evo * 5;
+    const bw2 = 8 + evo * 1;
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, bw2, bl, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // tail
+    if (evo >= 1) {
+      ctx.beginPath();
+      ctx.moveTo(0, bl - 2);
+      const tw = 4 + evo * 2;
+      const tl = 4 + evo * 3;
+      ctx.lineTo(-tw, bl + tl);
+      ctx.lineTo(tw, bl + tl);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // fins
+    if (evo >= 2) {
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * bw2 * 0.7, 0);
+        ctx.lineTo(side * (bw2 + 6 + evo * 2), 4);
+        ctx.lineTo(side * bw2 * 0.7, 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // eye
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-3, -bl * 0.5, 3, 0, Math.PI * 2);
+    ctx.arc(3, -bl * 0.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.arc(-3, -bl * 0.5, 1.5, 0, Math.PI * 2);
+    ctx.arc(3, -bl * 0.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'backward') {
+    // Turtle evolution
+    const br = 12 + evo * 3;
+    // shell
+    ctx.fillStyle = evo >= 2 ? '#2d6b4a' : c;
+    ctx.beginPath();
+    ctx.arc(0, 0, br, 0, Math.PI * 2);
+    ctx.fill();
+    if (evo >= 2) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(0, 2, br * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      // shell lines
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+      ctx.lineWidth = 1;
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * br, Math.sin(a) * br);
+        ctx.stroke();
+      }
+    }
+    // head
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(0, -br - 4 - evo, 5, 6 + evo, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // eyes
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-2.5, -br - 5 - evo, 2, 0, Math.PI * 2);
+    ctx.arc(2.5, -br - 5 - evo, 2, 0, Math.PI * 2);
+    ctx.fill();
+    // legs
+    if (evo >= 1) {
+      for (const s of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.ellipse(s[0]*(br-2), s[1]*(br-4), 4+evo, 3, s[0]*0.5, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  } else {
+    // Jellyfish evolution
+    const br2 = 12 + evo * 3;
+    // bell
+    ctx.fillStyle = c;
+    ctx.globalAlpha = (invincible ? ctx.globalAlpha : 1) * 0.7;
+    ctx.beginPath();
+    ctx.arc(0, 0, br2, Math.PI, 0);
+    ctx.lineTo(br2, 4);
+    ctx.quadraticCurveTo(0, 8 + evo * 2, -br2, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = invincible ? 0.4 + 0.3 * Math.sin(time * 12) : 1;
+    // inner glow
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.beginPath();
+    ctx.arc(0, -2, br2 * 0.5, Math.PI, 0);
+    ctx.fill();
+    // tentacles
+    const numT = 3 + evo * 2;
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = (invincible ? 0.4 + 0.3 * Math.sin(time * 12) : 1) * 0.6;
+    for (let i = 0; i < numT; i++) {
+      const tx = -br2 * 0.8 + (i / (numT - 1)) * br2 * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(tx, 4);
+      const tentLen = 10 + evo * 6;
+      for (let j = 1; j <= 4; j++) {
+        const ty = 4 + (j / 4) * tentLen;
+        const wavX = Math.sin(time * 3 + i * 1.5 + j * 0.8) * (4 + evo);
+        ctx.lineTo(tx + wavX, ty);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = invincible ? 0.4 + 0.3 * Math.sin(time * 12) : 1;
+    // eyes
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-4, -4, 2.5, 0, Math.PI * 2);
+    ctx.arc(4, -4, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.arc(-4, -4, 1.2, 0, Math.PI * 2);
+    ctx.arc(4, -4, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// ─── Main Game ───
+const game = {
+  state: 'intro',
+  moveType: null,
+  player: { x:0, y:0 },
+  enemies: [],
+  particles: [],
+  score: 0,
+  waveIdx: 0,
+  waveTimer: 0,
+  spawnTimer: 0,
+  invTimer: 0,
+  hits: 0,
+  dodges: 0,
+  time: 0,
+  W: 0, H: 0,
+  input: { x: null, y: null, active: false },
+  baseSpeed: 3.5,
+  waveScores: { forward:0, sideways:0, backward:0, omni:0 },
+  scoreAccum: 0,
+
+  init() {
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+
+    // Touch
+    canvas.addEventListener('touchstart', e => {
+      e.preventDefault();
+      const t = e.touches[0];
+      this.input.x = t.clientX * devicePixelRatio;
+      this.input.y = t.clientY * devicePixelRatio;
+      this.input.active = true;
+    }, { passive: false });
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      const t = e.touches[0];
+      this.input.x = t.clientX * devicePixelRatio;
+      this.input.y = t.clientY * devicePixelRatio;
+    }, { passive: false });
+    canvas.addEventListener('touchend', () => { this.input.active = false; });
+
+    // Mouse
+    canvas.addEventListener('mousedown', e => {
+      this.input.x = e.clientX * devicePixelRatio;
+      this.input.y = e.clientY * devicePixelRatio;
+      this.input.active = true;
+    });
+    canvas.addEventListener('mousemove', e => {
+      if (this.input.active) {
+        this.input.x = e.clientX * devicePixelRatio;
+        this.input.y = e.clientY * devicePixelRatio;
+      }
+    });
+    canvas.addEventListener('mouseup', () => { this.input.active = false; });
+
+    // Keyboard
+    this.keys = {};
+    window.addEventListener('keydown', e => { this.keys[e.key] = true; });
+    window.addEventListener('keyup', e => { this.keys[e.key] = false; });
+
+    // Particles
+    for (let i = 0; i < 60; i++) {
+      this.particles.push(new Particle(this.W, this.H));
+    }
+
+    this.raf();
+  },
+
+  resize() {
+    const dpr = devicePixelRatio || 1;
+    this.W = window.innerWidth * dpr;
+    this.H = window.innerHeight * dpr;
+    canvas.width = this.W;
+    canvas.height = this.H;
+  },
+
+  show(id) {
+    document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+    if (id) $(id).classList.add('active');
+  },
+
+  startChoice() {
+    this.show('choice');
+    this.state = 'choice';
+  },
+
+  choose(type) {
+    this.moveType = type;
+    this.score = 0;
+    this.waveIdx = 0;
+    this.hits = 0;
+    this.dodges = 0;
+    this.enemies = [];
+    this.player.x = this.W / 2;
+    this.player.y = this.H * 0.65;
+    this.showWaveTransition();
+  },
+
+  showWaveTransition() {
+    this.state = 'wave_trans';
+    const w = WAVES[this.waveIdx];
+    $('wt-era').textContent = w.name;
+    $('wt-years').textContent = w.years;
+    $('wt-msg').textContent = EVO_MSGS[this.moveType][this.waveIdx];
+    this.show('wave-trans');
+
+    setTimeout(() => {
+      this.startWave();
+    }, 2200);
+  },
+
+  startWave() {
+    this.state = 'playing';
+    this.show(null);
+    $('hud').classList.add('active');
+    const w = WAVES[this.waveIdx];
+    $('hud-era').textContent = w.name;
+    $('hud-wave').textContent = `Wave ${this.waveIdx + 1} / 5`;
+    this.waveTimer = w.dur;
+    this.spawnTimer = 0.5;
+    this.enemies = [];
+    this.invTimer = 0;
+  },
+
+  spawnEnemy() {
+    const w = WAVES[this.waveIdx];
+    // Weighted spawn: 45% top, 20% left, 20% right, 15% bottom
+    const r = Math.random();
+    let ex, ey;
+    const margin = 40;
+    if (r < 0.45) {
+      // top
+      ex = Math.random() * this.W;
+      ey = -margin;
+    } else if (r < 0.65) {
+      // left
+      ex = -margin;
+      ey = Math.random() * this.H;
+    } else if (r < 0.85) {
+      // right
+      ex = this.W + margin;
+      ey = Math.random() * this.H;
+    } else {
+      // bottom
+      ex = Math.random() * this.W;
+      ey = this.H + margin;
+    }
+
+    // Target: player position with some spread
+    const spread = 60;
+    const tx = this.player.x + (Math.random() - 0.5) * spread;
+    const ty = this.player.y + (Math.random() - 0.5) * spread;
+    const speed = (1.8 + Math.random() * 1.0) * w.speed;
+
+    this.enemies.push(new Enemy(ex, ey, tx, ty, speed));
+  },
+
+  endWave() {
+    $('hud').classList.remove('active');
+    $('timer-bar').style.width = '0%';
+    this.waveIdx++;
+    if (this.waveIdx >= WAVES.length) {
+      this.showResults();
+    } else {
+      this.showWaveTransition();
+    }
+  },
+
+  showResults() {
+    this.state = 'results';
+
+    // Simulate scores for other types based on game design
+    // Sideways has inherent advantage due to spawn pattern
+    const playerScore = this.score;
+    const types = ['forward', 'sideways', 'backward', 'omni'];
+    const baseScores = {
+      forward:  0.72,
+      sideways: 0.92,
+      backward: 0.58,
+      omni:     0.78
+    };
+
+    // Player's actual score sets the reference
+    const refScore = playerScore / baseScores[this.moveType];
+    types.forEach(t => {
+      if (t === this.moveType) {
+        this.waveScores[t] = playerScore;
+      } else {
+        const noise = 0.9 + Math.random() * 0.2;
+        this.waveScores[t] = Math.round(refScore * baseScores[t] * noise);
+      }
+    });
+
+    const maxScore = Math.max(...Object.values(this.waveScores));
+
+    let html = '';
+    types.forEach(t => {
+      const s = this.waveScores[t];
+      const pct = (s / maxScore * 100).toFixed(0);
+      const isYou = t === this.moveType;
+      html += `
+        <div class="result-row">
+          <div class="result-label">${MOVE[t].label}</div>
+          <div class="result-bar-bg">
+            <div class="result-bar ${t}" style="width:${pct}%"></div>
+          </div>
+          <div class="result-val">${s.toLocaleString()}${isYou ? '<br><span class="result-you">← あなた</span>' : ''}</div>
+        </div>`;
+    });
+    $('result-card').innerHTML = html;
+    this.show('results');
+  },
+
+  showScience() {
+    this.state = 'science';
+    $('science-body').innerHTML = `
+      2026年4月、<strong>eLife</strong>に発表された研究で、
+      カニの横歩きは<strong>2億年前</strong>のたった<strong>一つの進化</strong>から
+      始まったことがわかりました。<br><br>
+      研究チームは<strong>50種</strong>のカニを調査。
+      <strong>35種が横歩き</strong>、15種が前進でした。<br><br>
+      横方向への素早い動きは、捕食者に対して
+      <strong>予測不能な回避</strong>を可能にしました。
+      体の向きを変えずに左右どちらにも同じ速度で動ける——
+      この「変な歩き方」が、実は<strong>最適な生存戦略</strong>だったのです。<br><br>
+      現在、<strong>7,900種以上</strong>の真蟹類が
+      この一つの祖先から横歩きを受け継いでいます。
+    `;
+    this.show('science');
+  },
+
+  showInsight() {
+    this.state = 'insight';
+    $('insight-text').innerHTML = `
+      2億年前の<span class="highlight">小さな一歩</span>が、<br>
+      7,900種の未来をつくった。
+    `;
+    $('insight-small').innerHTML = `
+      あなたの今日の「些細な」選択も、<br>
+      未来の自分を形づくっている。<br><br>
+      大きな変化は、<br>
+      小さな選択の積み重ねから始まる。
+    `;
+    this.show('insight');
+  },
+
+  restart() {
+    this.state = 'intro';
+    this.show('intro');
+    this.score = 0;
+    this.waveIdx = 0;
+    this.moveType = null;
+  },
+
+  update(dt) {
+    this.time += dt;
+
+    // particles always update
+    this.particles.forEach(p => p.update(this.W, this.H, dt));
+
+    if (this.state !== 'playing') return;
+
+    // Player movement
+    const m = MOVE[this.moveType];
+    let dx = 0, dy = 0;
+
+    if (this.input.active) {
+      dx = this.input.x - this.player.x;
+      dy = this.input.y - this.player.y;
+    }
+    if (this.keys['ArrowLeft'] || this.keys['a'] || this.keys['A']) dx -= 1;
+    if (this.keys['ArrowRight'] || this.keys['d'] || this.keys['D']) dx += 1;
+    if (this.keys['ArrowUp'] || this.keys['w'] || this.keys['W']) dy -= 1;
+    if (this.keys['ArrowDown'] || this.keys['s'] || this.keys['S']) dy += 1;
+
+    if (dx !== 0 || dy !== 0) {
+      const len = Math.sqrt(dx*dx + dy*dy);
+      const nx = dx / len;
+      const ny = dy / len;
+      const speed = this.baseSpeed * 60 * dt;
+
+      if (this.input.active) {
+        const moveX = nx * m.sx * speed;
+        const moveY = ny * m.sy * speed;
+        const moveDist = Math.sqrt(moveX*moveX + moveY*moveY);
+        if (moveDist > len) {
+          this.player.x = this.input.x;
+          this.player.y = this.input.y;
+        } else {
+          this.player.x += moveX;
+          this.player.y += moveY;
+        }
+      } else {
+        this.player.x += nx * m.sx * speed;
+        this.player.y += ny * m.sy * speed;
+      }
+    }
+
+    // Clamp
+    const pad = 20;
+    this.player.x = Math.max(pad, Math.min(this.W - pad, this.player.x));
+    this.player.y = Math.max(pad, Math.min(this.H - pad, this.player.y));
+
+    // Invincibility
+    if (this.invTimer > 0) this.invTimer -= dt;
+
+    // Spawn enemies
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      const w = WAVES[this.waveIdx];
+      this.spawnEnemy();
+      this.spawnTimer = w.spawnRate * (0.7 + Math.random() * 0.6);
+    }
+
+    // Update enemies
+    this.enemies.forEach(e => e.update(dt, this.W, this.H));
+
+    // Collision
+    const pr = 14;
+    this.enemies.forEach(e => {
+      if (!e.alive) return;
+      const ddx = e.x - this.player.x;
+      const ddy = e.y - this.player.y;
+      const dist = Math.sqrt(ddx*ddx + ddy*ddy);
+      const hitDist = pr + e.r;
+      const dodgeDist = hitDist + 30;
+
+      if (dist < hitDist && this.invTimer <= 0) {
+        // Hit
+        this.score = Math.max(0, this.score - 50);
+        this.hits++;
+        this.invTimer = 1.0;
+        $('hit-flash').classList.add('show');
+        setTimeout(() => $('hit-flash').classList.remove('show'), 150);
+        e.alive = false;
+      } else if (dist < dodgeDist && dist >= hitDist) {
+        if (!e._dodged) {
+          this.score += 20;
+          this.dodges++;
+          e._dodged = true;
+        }
+      }
+    });
+
+    // Remove dead
+    this.enemies = this.enemies.filter(e => e.alive);
+
+    // Score
+    this.scoreAccum += 10 * dt;
+    if (this.scoreAccum >= 1) {
+      const add = Math.floor(this.scoreAccum);
+      this.score += add;
+      this.scoreAccum -= add;
+    }
+    $('hud-score').textContent = this.score.toLocaleString();
+
+    // Wave timer
+    this.waveTimer -= dt;
+    const w = WAVES[this.waveIdx];
+    const pct = Math.max(0, this.waveTimer / w.dur * 100);
+    $('timer-bar').style.width = pct + '%';
+
+    if (this.waveTimer <= 0) {
+      this.endWave();
+    }
+  },
+
+  render() {
+    ctx.clearRect(0, 0, this.W, this.H);
+
+    // Ocean gradient background
+    const grad = ctx.createLinearGradient(0, 0, 0, this.H);
+    grad.addColorStop(0, '#050a14');
+    grad.addColorStop(0.5, '#081420');
+    grad.addColorStop(1, '#0a1828');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, this.W, this.H);
+
+    // Caustic light (subtle)
+    if (this.state === 'playing' || this.state === 'wave_trans') {
+      ctx.globalAlpha = 0.03;
+      ctx.fillStyle = '#4a8ccc';
+      for (let i = 0; i < 5; i++) {
+        const cx = this.W * 0.2 + Math.sin(this.time * 0.3 + i * 2) * this.W * 0.3;
+        const cy = this.H * 0.3 + Math.cos(this.time * 0.2 + i * 1.5) * this.H * 0.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 80 + i * 30, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Particles
+    this.particles.forEach(p => p.draw(ctx));
+
+    if (this.state !== 'playing') return;
+
+    // Enemies
+    this.enemies.forEach(e => e.draw(ctx));
+
+    // Player
+    drawCreature(ctx, this.player.x, this.player.y,
+      this.moveType, this.waveIdx, this.invTimer > 0, this.time);
+  },
+
+  raf() {
+    let last = performance.now();
+    const loop = (now) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      this.update(dt);
+      this.render();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+};
+
+game.init();
+</script>
+</body>
+</html>
